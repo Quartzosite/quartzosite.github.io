@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quartzo Gráfica &amp; Studio</title>
+  <meta name="description" content="Quartzo Gráfica &amp; Studio — impressão, personalização e impressão 3D. Ideias que ganham forma." />
+  <meta name="theme-color" content="#FF007A" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='16,8 48,8 60,32 48,56 16,56 4,32' fill='%23FF007A'/%3E%3Cpolygon points='16,8 48,8 32,32' fill='%2300C8FF'/%3E%3Cpolygon points='48,56 16,56 32,32' fill='%23FFD600'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&family=Pacifico&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ciano: #00C8FF;
+      --magenta: #FF007A;
+      --amarelo: #FFD600;
+      --preto: #111111;
+      --creme: #FFF6E6;
+      --rosa: #FFC8D9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+      background: var(--creme);
+      color: var(--preto);
+      font-family: "Montserrat", system-ui, sans-serif;
+      text-align: center;
+      overflow-x: hidden;
+    }
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      width: 60vmax;
+      height: 60vmax;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: .35;
+      z-index: -1;
+    }
+    body::before { background: var(--ciano); top: -30vmax; left: -25vmax; }
+    body::after  { background: var(--magenta); bottom: -35vmax; right: -25vmax; }
+    .cristal { width: 120px; height: auto; margin-bottom: 1.5rem; }
+    h1 {
+      font-weight: 800;
+      font-size: clamp(2.6rem, 9vw, 5rem);
+      letter-spacing: .04em;
+      line-height: 1;
+    }
+    .sub {
+      font-weight: 500;
+      letter-spacing: .45em;
+      font-size: clamp(.75rem, 2.4vw, 1.05rem);
+      margin-top: .6rem;
+      text-transform: uppercase;
+    }
+    .slogan {
+      font-family: "Pacifico", cursive;
+      font-size: clamp(1.2rem, 4vw, 1.6rem);
+      margin-top: 1.6rem;
+    }
+    .faixa {
+      width: 180px;
+      height: 6px;
+      margin: 1.4rem auto 0;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--ciano) 0 33%, var(--magenta) 33% 66%, var(--amarelo) 66%);
+    }
+    .aviso { margin-top: 2rem; font-size: .95rem; opacity: .75; }
+    .insta {
+      display: inline-block;
+      margin-top: 1.4rem;
+      padding: .7rem 1.4rem;
+      border-radius: 999px;
+      background: var(--preto);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 500;
+      transition: background .2s;
+    }
+    .insta:hover, .insta:focus-visible { background: var(--magenta); }
+  </style>
+</head>
+<body>
+  <main>
+    <svg class="cristal" viewBox="0 0 120 80" role="img" aria-label="Cristal Quartzo">
+      <polygon points="30,4 90,4 116,40 90,76 30,76 4,40" fill="#FF007A" />
+      <polygon points="30,4 90,4 60,40" fill="#00C8FF" />
+      <polygon points="4,40 30,4 60,40" fill="#7FE3FF" />
+      <polygon points="90,4 116,40 60,40" fill="#FF6FB0" />
+      <polygon points="30,76 90,76 60,40" fill="#FFD600" />
+      <polygon points="4,40 30,76 60,40" fill="#FFF6E6" opacity=".7" />
+    </svg>
+    <h1>QUARTZO</h1>
+    <p class="sub">Gráfica &amp; Studio</p>
+    <p class="slogan">Ideias que ganham forma.</p>
+    <div class="faixa" aria-hidden="true"></div>
+    <p class="aviso">Site em construção.</p>
+    <a class="insta" href="https://www.instagram.com/quartzostudio_3d/" target="_blank" rel="noopener">@quartzostudio_3d</a>
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+/* Banners "também estamos no Mercado Livre / na Shopee" (loja). */
+.mercados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 34px; }
+.mercado { display: flex; align-items: center; gap: 18px; transition: transform .15s, box-shadow .15s; min-height: 132px; padding: 22px 28px; border-radius: 20px; }
+.mercado img { width: 92px; height: 92px; object-fit: contain; flex: none; }
+.mercado > span { flex: 1; min-width: 0; }
+.mercado small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; }
+.mercado b { display: block; margin-top: 3px; font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.7px; }
+.mercado em { display: block; margin-top: 5px; font-style: normal; font-size: 13px; }
+.mercado i { flex: none; padding: 12px 20px; border-radius: 11px; font-style: normal; font-weight: 700; white-space: nowrap; }
+
+.mercado.ml { background: #ffe600; color: #2d3277; }
+.mercado.ml:hover { transform: translateY(-2px); box-shadow: 0 14px 34px #2d327726; }
+.mercado.ml i { background: #2d3277; color: #fff; }
+
+.mercado.shopee { background: #d73211; color: #fff; }
+.mercado.shopee:hover { transform: translateY(-2px); box-shadow: 0 14px 34px #d7321133; }
+.mercado.shopee img { padding: 12px; border-radius: 20px; background: #fff; }
+.mercado.shopee i { background: #fff; color: #b3280c; }
+
+@media (max-width: 1000px) { .mercados { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .mercado { flex-wrap: wrap; gap: 14px; padding: 18px; }
+  .mercado img { width: 58px; height: 58px; }
+  .mercado.shopee img { padding: 8px; border-radius: 14px; }
+  .mercado b { font-size: 20px; }
+  .mercado i { width: 100%; text-align: center; }
+}

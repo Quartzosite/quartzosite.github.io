@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Entrar ou criar conta | Quartzo Gráfica &amp; Studio</title>
+  <meta name="description" content="Entre ou crie sua conta na Quartzo Gráfica & Studio com o Google para salvar favoritos e acompanhar seus pedidos." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#ff007a" />
+  <link rel="icon" type="image/png" href="/img/marca/favicon-64.png" />
+  <link rel="apple-touch-icon" href="/img/marca/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/src/entrar/entrar.css" />
+  <script>
+    // Aplica o tema escolhido na loja antes de desenhar a página (evita piscar).
+    try { if (JSON.parse(localStorage.getItem('quartzo-theme')) === 'dark') document.documentElement.dataset.theme = 'dark' } catch {}
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="visual" aria-hidden="true">
+      <img src="/img/heroPrint.webp" alt="" />
+      <div class="visual-copy">
+        <span class="eyebrow light">Quartzo Gráfica &amp; Studio</span>
+        <h2>Ideias que ganham forma.</h2>
+        <ul>
+          <li>Favoritos salvos em qualquer aparelho</li>
+          <li>Pedidos e orçamentos num só lugar</li>
+          <li>Atendimento direto pelo WhatsApp</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="panel">
+      <header class="top">
+        <a class="brand" href="/" aria-label="Quartzo Gráfica & Studio, voltar para a loja">
+          <img src="/img/marca/simbolo.webp" alt="" width="44" height="44" />
+          <span><b>QUARTZO</b><small>GRÁFICA &amp; STUDIO</small><i class="stripes"><i></i><i></i><i></i></i></span>
+        </a>
+        <a class="back" id="voltarLink" href="/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          Voltar para a loja
+        </a>
+      </header>
+
+      <section class="card" id="auth" aria-live="polite">
+        <p class="loading">Carregando…</p>
+      </section>
+
+      <footer class="foot">© 2026 Quartzo Gráfica &amp; Studio · <a href="/termos/">Termos de uso</a><a href="/privacidade/">Privacidade</a></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/entrar/entrar.js"></script>
+</body>
+</html>

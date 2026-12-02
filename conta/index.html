@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Minha conta | Quartzo Gráfica &amp; Studio</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#ff007a" />
+  <link rel="icon" type="image/png" href="/img/marca/favicon-64.png" />
+  <link rel="stylesheet" href="/src/conta/conta.css" />
+  <script>try { if (JSON.parse(localStorage.getItem('quartzo-theme')) === 'dark') document.documentElement.dataset.theme = 'dark' } catch {}</script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Menu da conta">
+      <div class="side-top">
+        <a class="brand" href="/#inicio" aria-label="Quartzo Gráfica & Studio, ir para a loja">
+          <img src="/img/marca/simbolo.webp" alt="" width="38" height="38" />
+          <span><b>QUARTZO</b><small>MINHA CONTA</small></span>
+        </a>
+        <button class="icon-btn only-mobile" id="fecharMenu" type="button" aria-label="Fechar menu"></button>
+      </div>
+      <div class="me" id="me"></div>
+      <nav class="side-nav" id="sideNav"></nav>
+      <div class="side-bottom" id="sideBottom"></div>
+    </aside>
+    <div class="veil" id="veil" hidden></div>
+
+    <div class="main">
+      <header class="bar">
+        <button class="icon-btn only-mobile" id="abrirMenu" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false"></button>
+        <div class="bar-title"><span class="crumbs" id="crumbs"></span><h1 id="pageTitle">Minha conta</h1></div>
+        <div class="bar-actions" id="barActions"></div>
+      </header>
+      <main class="content" id="view" tabindex="-1">
+        <p class="loading">Carregando sua conta…</p>
+      </main>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/promocoes.js"></script>
+  <script type="module" src="/src/conta/conta.js"></script>
+</body>
+</html>

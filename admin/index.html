@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Painel da equipe Quartzo: compras, orçamentos, suporte, produtos, cupons, usuários e configurações da loja.">
+  <meta name="theme-color" content="#ffffff">
+  <title>Quartzo Admin — Visão geral</title><link rel="icon" type="image/png" href="/img/marca/favicon-64.png">
+  <link rel="stylesheet" href="/src/painel/painel.css"><link rel="stylesheet" href="/src/painel/estilo.css">
+  <!-- Esconde o painel até confirmar que é alguém da equipe (src/painel/acesso.js) -->
+  <style id="travaPainel">body{visibility:hidden}</style>
+
+</head>
+<body>
+  <div class="app-shell">
+    <button id="sidebarVeil" class="sidebar-backdrop" aria-label="Fechar menu" onclick="toggleSidebar(false)" hidden></button>
+    <aside class="sidebar" aria-label="Menu principal">
+      <a class="brand" href="#/visao-geral" aria-label="Quartzo, visão geral"><img id="quartzoLogo" alt="Quartzo"><div><b>QUARTZO</b><small>PAINEL ADMIN</small><div class="brand-stripes"><i></i><i></i><i></i></div></div></a>
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">Operação</div>
+        <a class="nav-link" data-nav="visao-geral" href="#/visao-geral" onclick="toggleSidebar(false)"><span data-icon="home"></span><span>Visão geral</span></a>
+        <a class="nav-link" data-nav="pedidos" href="#/pedidos" onclick="toggleSidebar(false)"><span data-icon="orders"></span><span>Compras</span><span id="openOrderCount" class="nav-count" title="Em aberto">0</span></a>
+        <a class="nav-link" data-nav="orcamentos" href="#/orcamentos" onclick="toggleSidebar(false)"><span data-icon="file"></span><span>Orçamentos</span><span id="newQuoteCount" class="nav-count" title="Novos">0</span></a>
+        <a class="nav-link" data-nav="suporte" href="#/suporte" onclick="toggleSidebar(false)"><span data-icon="message"></span><span>Suporte</span><span id="openTicketCount" class="nav-count" title="Aguardando resposta">0</span></a>
+        <div class="nav-group-label">Gestão da loja</div>
+        <a class="nav-link" data-nav="produtos" href="#/produtos" onclick="toggleSidebar(false)"><span data-icon="box"></span><span>Produtos</span></a>
+        <a class="nav-link" data-nav="filtros" href="#/filtros" onclick="toggleSidebar(false)"><span data-icon="filter"></span><span>Filtros do catálogo</span></a>
+        <a class="nav-link" data-nav="cupons" href="#/cupons" onclick="toggleSidebar(false)"><span data-icon="tag"></span><span>Cupons</span></a>
+        <a class="nav-link" data-nav="usuarios" href="#/usuarios" onclick="toggleSidebar(false)"><span data-icon="users"></span><span>Usuários</span></a>
+        <a class="nav-link" data-nav="equipe" href="#/equipe" onclick="toggleSidebar(false)"><span data-icon="shield"></span><span>Equipe</span></a>
+        <div class="nav-group-label">Sua marca</div>
+        <a class="nav-link" data-nav="configuracoes" href="#/configuracoes/geral" onclick="toggleSidebar(false)"><span data-icon="settings"></span><span>Configurações</span></a>
+        <button class="nav-link" id="openStoreNav" onclick="openStorePreview();toggleSidebar(false)"><span data-icon="eye"></span><span>Prévia da loja</span><span class="nav-tail" data-icon="external"></span></button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="store-context"><span class="store-mark" data-icon="bag"></span><span><strong id="storeDisplayName">Quartzo Gráfica & Studio</strong><small>Seu espaço de trabalho</small></span></div>
+        <button id="themeButton" class="btn ghost" onclick="toggleTheme()" aria-label="Ativar tema escuro"></button>
+        <button class="btn ghost" onclick="openHelp()"><span data-icon="message"></span><span>Como usar o painel</span></button>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left"><button class="icon-btn mobile-only" aria-label="Abrir menu" onclick="toggleSidebar()"><span data-icon="menu"></span></button><span class="admin-breadcrumb">Admin <span>/</span></span><strong id="pageTitle">Visão geral</strong></div>
+        <div class="topbar-actions">
+          <form class="search-field top-search" onsubmit="event.preventDefault();openGlobalSearch($('globalSearch').value)"><span data-icon="search"></span><input id="globalSearch" aria-label="Busca global" placeholder="Buscar no painel..."><button class="search-submit" title="Buscar" type="submit"><kbd>↵</kbd></button></form>
+          <button class="icon-btn notification-button" aria-label="Ver pendências" onclick="openNotifications()"><span data-icon="alert"></span><b id="notificationCount" hidden>0</b></button>
+          <button class="profile-button" aria-label="Sua conta" onclick="openAdminProfile()"><span id="profileInitials" class="avatar av1">EQ</span><span class="profile-copy"><strong id="profileName">Equipe Quartzo</strong><small>Administradora</small></span><span data-icon="chevron"></span></button>
+        </div>
+      </header>
+      <main class="page-content"><div id="page"></div><footer class="admin-footer"><span>Quartzo Gráfica & Studio</span><span>Painel da equipe</span></footer></main>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modalOverlay" class="modal-overlay" onclick="if(event.target===this)closeModal()" hidden>
+    <section id="modalBox" class="modal-box md" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-header"><div><h2 id="modalTitle"></h2><p id="modalSubtitle" hidden></p></div><button id="modalClose" class="icon-btn" onclick="closeModal()" aria-label="Fechar janela"><span data-icon="x"></span></button></header>
+      <div id="modalBody" class="modal-content"></div><footer id="modalFooter" class="modal-footer" hidden></footer>
+    </section>
+  </div>
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()" hidden>
+    <section id="drawerPanel" class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <header class="drawer-header"><div><h2 id="drawerTitle"></h2><p id="drawerSubtitle"></p></div><button id="drawerClose" class="icon-btn" onclick="closeDrawer()" aria-label="Fechar painel"><span data-icon="x"></span></button></header>
+      <div id="drawerBody" class="drawer-content"></div><footer id="drawerFooter" class="drawer-footer" hidden></footer>
+    </section>
+  </div>
+  <script src="/js/promocoes.js"></script><script src="/js/catalogo-ml.js"></script><script src="/js/painel.js"></script><script src="/js/painel-gestao.js"></script><script src="/js/painel-equipe.js"></script>
+  <script type="module" src="/src/painel/acesso.js"></script>
+</body>
+</html>

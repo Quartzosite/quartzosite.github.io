@@ -1,0 +1,40 @@
+/* Fontes do site, servidas pelo próprio site (licença OFL):
+   Bricolage Grotesque nos títulos e Plus Jakarta Sans no texto. */
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/plus-jakarta-sans";
+:root{--font-text:'Plus Jakarta Sans Variable','Segoe UI',Arial,sans-serif;--font-display:'Bricolage Grotesque Variable','Plus Jakarta Sans Variable','Segoe UI',sans-serif}
+/* Tokens da marca, os mesmos dos mocks em docs/mocks. */
+:root {
+  --bg: #faf9f6; --paper: #fff; --ink: #171717; --muted: #74736f; --line: #e8e5de;
+  --cyan: #00c8ff; --pink: #ff007a; --yellow: #ffd600; --green: #248657; --red: #c0392b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+  font-family: var(--font-text); font-size: 14px; }
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.card { width: min(420px, 100%); background: var(--paper); border: 1px solid var(--line);
+  border-radius: 18px; padding: 32px; box-shadow: 0 14px 50px #211b1510; }
+.brand { margin-bottom: 24px; }
+.brand img { display: block; width: 220px; height: auto; margin-left: -6px; }
+.brand small { letter-spacing: 3px; font-size: 9px; font-weight: 700; display: block; margin-top: 6px; color: var(--muted); }
+.stripes { display: flex; width: 56px; height: 3px; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.stripes i { flex: 1; background: var(--cyan); }
+.stripes i:nth-child(2) { background: var(--pink); }
+.stripes i:nth-child(3) { background: var(--yellow); }
+h1 { font-family: var(--font-display); font-size: 22px; margin: 0 0 8px; letter-spacing: -.4px; }
+p { color: var(--muted); line-height: 1.6; margin: 0 0 16px; }
+code { background: #f1efea; padding: 2px 6px; border-radius: 5px; font-size: 12px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper);
+  color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn + .btn { margin-top: 10px; }
+.btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.who { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; }
+.who img { width: 40px; height: 40px; border-radius: 50%; }
+.who b { display: block; }
+.who small { color: var(--muted); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+  background: #e9f7e9; color: var(--green); }
+.badge.warn { background: #fdecea; color: var(--red); }

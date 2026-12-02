@@ -9,9 +9,9 @@
 //   completar           primeiro acesso pelo Google: nome, WhatsApp, CPF e termos
 //   conectado           volta para a loja (?voltar=)
 //   bloqueado           conta bloqueada pela equipe
-import { isSupabaseConfigured } from '../lib/supabase.js'
+import { isSupabaseConfigured, supabase } from '../lib/supabase.js'
 import {
-  formatCpf, getMyProfile, isCpfInUse, isProfileComplete, isStaff, isValidCpf, onAuthChange, onlyDigits,
+  formatCpf, getMyProfile, isProfileComplete, isStaff, isValidCpf, onAuthChange, onlyDigits,
   resendConfirmation, sendPasswordReset, signInWithCpf, signInWithEmail, signInWithGoogle, signOut, signUpWithEmail,
   updateMyProfile, updatePassword,
 } from '../lib/auth.js'
@@ -198,7 +198,6 @@ let actions = {
   email: (email, pw) => signInWithEmail(email, pw),
   cpf: (cpf, pw) => signInWithCpf(cpf, pw),
   signUp: (data) => signUpWithEmail(data, here),
-  cpfInUse: (cpf) => isCpfInUse(cpf),
   reset: (email) => sendPasswordReset(email, `${location.origin}/entrar/?voltar=${encodeURIComponent(voltar)}`),
   resend: (email) => resendConfirmation(email, here),
   newPassword: (pw) => updatePassword(pw),
@@ -214,7 +213,6 @@ if (TEST_MODE) {
     email: (login, pw) => testSignIn(login, pw).then(finish),
     cpf: (login, pw) => testSignIn(login, pw).then(finish),
     signUp: (data) => local('cadastro', { ...data, voltar: params.get('voltar') }),
-    cpfInUse: async () => false, // o servidor local confere no cadastro
     reset: (email) => local('esqueci', { email, voltar: params.get('voltar') }),
     resend: (email) => local('reenviar', { email, voltar: params.get('voltar') }),
     signOut: async () => { testSignOut(); tab = 'entrar'; renderTabs() },
@@ -373,11 +371,6 @@ function renderSignUp(panel) {
     if (!ok || blockedWithoutSupabase()) return
     try {
       await busy(e.submitter, 'Criando conta…', async () => {
-        if (await actions.cpfInUse(f.cpf.value)) {
-          setError(form, 'cpf', 'Este CPF já tem conta. Use "Entrar" ou "Esqueci minha senha".')
-          f.cpf.focus()
-          return
-        }
         const email = f.email.value.trim().toLowerCase()
         const { needsConfirmation } = await actions.signUp({
           name: f.name.value.trim().replace(/\s+/g, ' '),
@@ -614,6 +607,21 @@ async function route(sessionOrTrue, event) {
   }
 }
 
+const saiuDaLista = (text) => renderMessage({
+  icon: icon.check, title: 'Pronto, você saiu da lista', label: 'Ir para a loja', inbox: false, text, onOk: () => { location.href = '/#inicio' },
+})
+
+/** Link "não quero mais receber" dos e-mails de promoção. */
+async function descadastrar(codigo) {
+  const url = new URL(location.href)
+  url.searchParams.delete('descadastrar')
+  history.replaceState(null, '', url)
+  card.innerHTML = '<p class="loading">Abrindo o link…</p>'
+  const { data, error } = await supabase.rpc('descadastrar', { codigo })
+  if (data) saiuDaLista('Não vamos mais enviar promoções para o seu e-mail.')
+  else renderMessage({ icon: icon.info, title: 'Não deu para abrir o link', text: error && error.code !== '22P02' ? 'Tente de novo em alguns minutos.' : 'Este link é inválido.', inbox: false })
+}
+
 // =====================================================================
 // Modo de teste: links dos e-mails (?confirmar=, ?nova-senha=, ?descadastrar=)
 // =====================================================================
@@ -644,10 +652,7 @@ async function startLocal() {
       const { email } = await local('descadastrar', { token })
       const session = testSession()
       if (session?.email === email) setTestSession({ ...session, marketing_opt_in: false })
-      renderMessage({
-        icon: icon.check, title: 'Pronto, você saiu da lista', label: 'Ir para a loja', inbox: false, onOk: () => { location.href = '/#inicio' },
-        text: `Não vamos mais enviar promoções para <b>${esc(email)}</b>.`,
-      })
+      saiuDaLista(`Não vamos mais enviar promoções para <b>${esc(email)}</b>.`)
     }
   } catch (err) {
     renderMessage({ icon: icon.info, title: 'Não deu para abrir o link', text: esc(err.message), inbox: false })
@@ -669,7 +674,6 @@ function startPreview(state) {
     email: async (_e, pw) => { await wait(); if (pw !== 'quartzo123') throw new Error('E-mail ou senha incorretos.') },
     cpf: async (_c, pw) => { await wait(); if (pw !== 'quartzo123') throw new Error('CPF ou senha incorretos.') },
     signUp: async () => { await wait(); return { needsConfirmation: true } },
-    cpfInUse: async (cpf) => onlyDigits(cpf) === '52998224725',
     reset: async () => { await wait() },
     resend: async () => { await wait() },
     newPassword: async () => { await wait() },
@@ -702,4 +706,5 @@ function startPreview(state) {
 if (import.meta.env.DEV && params.has('previa')) startPreview(params.get('previa'))
 else if (TEST_MODE) startLocal()
 else if (!isSupabaseConfigured) renderTabs()
+else if (params.has('descadastrar')) descadastrar(params.get('descadastrar'))
 else onAuthChange(route)

@@ -16,7 +16,7 @@ Nenhuma chave secreta vai para o git: elas ficam no Supabase, no Google Cloud e 
      npx supabase link --project-ref SEU-PROJECT-REF
      npm run db:push
      ```
-   - **Manual:** no **SQL Editor**, cole e rode `supabase/migrations/20261201120000_init.sql`. Depois rode `supabase/seed.sql` se quiser os dados de exemplo.
+   - **Manual:** no **SQL Editor**, cole e rode cada arquivo de `supabase/migrations/`, na ordem do nome. Não rode `supabase/seed.sql` no projeto real: ele cria as contas de teste.
 
 ## 2. Criar o login com Google (Google Cloud Console)
 
@@ -50,11 +50,42 @@ Nenhuma chave secreta vai para o git: elas ficam no Supabase, no Google Cloud e 
    que o Supabase já coloca automaticamente. Ela nunca devolve o e-mail da conta ao navegador e
    bloqueia o CPF por 15 minutos depois de 5 senhas erradas.
 
-## 3.2 Comprovante e promoções por e-mail
+## 3.2 E-mails da loja (Gmail)
 
-No computador (`npm run dev` sem `.env`) tudo funciona com a caixa de teste em http://localhost:5173/emails/.
-No site publicado, o Supabase envia só "confirme seu e-mail" e "esqueci a senha". O comprovante e as promoções
-ainda precisam de um serviço de envio (ex.: Resend ou SMTP) ligado a uma Edge Function.
+Os e-mails saem pela conta Google da Quartzo (`smtp.gmail.com`, porta 465), com uma **Senha de app**. A senha fica só em
+`.env.local` (fora do git) e nos segredos do Supabase. Nunca no código, no chat ou com prefixo `VITE_`.
+
+**Senha de app:** conta Google › Segurança › Verificação em duas etapas (ligue) › https://myaccount.google.com/apppasswords ›
+nome "Site Quartzo" › Criar. Se a senha da conta Google mudar, as senhas de app são canceladas: crie outra.
+
+**No computador:** crie `.env.local` na raiz do projeto e reinicie o `npm run dev`. A caixa `/emails/` mostra o que saiu e os erros.
+
+```
+EMAIL_REAL=1
+EMAIL_PERMITIDOS=seu-email-de-teste@gmail.com
+GMAIL_USUARIO=quartzo.gs@gmail.com
+GMAIL_SENHA_APP=
+```
+
+Só os endereços de `EMAIL_PERMITIDOS` recebem. Sem `EMAIL_REAL=1`, nada sai. Os links desses e-mails apontam para o site
+publicado, então os códigos de teste (confirmar conta, senha) não funcionam nele.
+
+**No site publicado** (nesta ordem):
+
+1. `npx.cmd supabase db push` (cria a fila; não envia nada).
+2. `npx.cmd supabase secrets set --env-file .env.local`. Aqui `EMAIL_PERMITIDOS` também vale: comece com o seu e-mail e
+   troque por `EMAIL_PERMITIDOS=*` quando quiser liberar para todos. Vazio = nada sai.
+3. `npx.cmd supabase functions deploy enviar-emails` e `npx.cmd supabase functions deploy descadastrar`.
+4. No SQL Editor, rode `supabase/ligar-emails.sql`. O que já estava na fila é cancelado e o envio passa a rodar a cada minuto.
+
+O que a fila faz: um e-mail por vez; até 5 tentativas se faltar conexão; para 1 hora se a senha for recusada e 24 horas se o
+Gmail avisar que o limite acabou; no máximo 400 e-mails por dia, dos quais 300 de promoção (o Gmail comum permite uns 500).
+Promoções saem em lotes de até 10 por minuto, só para quem aceitou e confirmou o e-mail, com link de descadastro.
+Os comandos para ver a fila e desligar estão no fim de `supabase/ligar-emails.sql`.
+
+**E-mails de conta** (confirmar e senha nova): **Authentication › Emails › SMTP Settings** › Enable custom SMTP. Remetente
+`quartzo.gs@gmail.com`, nome `Quartzo Gráfica & Studio`, host `smtp.gmail.com`, porta `465`, usuário `quartzo.gs@gmail.com`,
+senha = a senha de app. Depois cole os modelos (3.1, passo 2).
 
 ## 4. Definir o primeiro administrador
 
@@ -65,7 +96,8 @@ insert into public.staff_invites (email, role) values ('seu-email@gmail.com', 'a
 ```
 
 Ao entrar com esse Google, o perfil já nasce como **admin**. Os outros membros entram do mesmo jeito,
-com o papel `atendimento` ou `producao`. Se a pessoa já tinha entrado antes como cliente:
+com o papel `atendimento` ou `producao`. Depois do primeiro administrador, a equipe é convidada em **Painel › Equipe**. O cargo só vale com o e-mail confirmado.
+Se a pessoa já tinha entrado antes como cliente:
 
 ```sql
 update public.profiles set role = 'atendimento' where email = 'pessoa@gmail.com';
@@ -80,7 +112,7 @@ npm run dev              # http://localhost:5173
 ```
 
 - Loja: http://localhost:5173
-- Painel (protótipo): http://localhost:5173/admin/
+- Painel: http://localhost:5173/admin/
 - Entrar / criar conta (clientes): http://localhost:5173/entrar/
   (sem Supabase, veja as telas com `?previa=entrar`, `cadastro`, `completar`, `conectado` ou `bloqueado`)
 - Login do painel com Google: http://localhost:5173/admin/login.html

@@ -1,7 +1,7 @@
 // Rotas do servidor local para o painel da equipe e a conta do cliente:
 // usuários, compras, cupons, orçamentos, suporte, endereços, filtros, configurações e atividade.
 // Usado por dev/servidor-local.js (só no `npm run dev` sem Supabase).
-import { convite, orcamento as emailOrcamento } from '../src/emails/modelos.js'
+import { convite, orcamento as emailOrcamento, respostaSuporte } from '../src/emails/modelos.js'
 
 /** Áreas do painel que um administrador pode liberar para cada funcionário. */
 const AREAS = ['compras', 'vendas', 'orcamentos', 'suporte', 'clientes', 'produtos', 'filtros', 'cupons', 'configuracoes']
@@ -29,7 +29,7 @@ export const cuponsIniciais = () => [
 ]
 
 export function rotasDoPainel(ctx) {
-  const { dados, erro, texto, digits, emailDe, emailOk, porEmail, contaDaSessao, soEquipe, novoToken, hashSenha, criarToken, enviar, enviarVerificacao, enviarPedido, totalPedido, redefinirSenha, salvarFoto } = ctx
+  const { dados, erro, texto, digits, emailDe, emailOk, porEmail, contaDaSessao, soEquipe, novoToken, hashSenha, criarToken, enviar, enviarVerificacao, enviarPedido, enviarEtapa, totalPedido, redefinirSenha, salvarFoto } = ctx
   const agora = () => new Date().toISOString()
   const centavos = (v) => Math.max(0, Math.round((Number(v) || 0) * 100))
   const inteiro = (v, min, max) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)))
@@ -268,9 +268,9 @@ export function rotasDoPainel(ctx) {
       pedido.events.push({ at: agora(), text: 'Compra adicionada à sua conta pela equipe.', equipe: true, vinculo: true })
       pedido.log.push({ at: agora(), text: `Compra vinculada à conta de ${conta.name}.`, por: eu.name })
       registrar(`Compra ${code} vinculada a ${conta.name}.`, 'order', eu.name)
-      return { email: avisar && enviarPedido(pedido, site) ? conta.email : '' }
+      return { email: avisar && enviarPedido(pedido, site, 'vinculada') ? conta.email : '' }
     },
-    'pedido-atualizar'({ sessao, code, log = [], ...m }) {
+    'pedido-atualizar'({ sessao, code, log = [], ...m }, site) {
       const eu = exige(sessao, 'compras')
       const pedido = achar(dados().pedidos, 'code', code, 'Pedido')
       if (!NOMES_ETAPA[m.status] || !PAGAMENTOS.includes(m.payment) || !PRIORIDADES.includes(m.priority)) throw erro('Confira o pedido.')
@@ -280,6 +280,7 @@ export function rotasDoPainel(ctx) {
       if (m.status !== pedido.status) pedido.events.push({ at: agora(), text: NOMES_ETAPA[m.status], equipe: true })
       const rastreio = texto(m.tracking_code, 40)
       if (rastreio && rastreio !== pedido.tracking_code) pedido.events.push({ at: agora(), text: `Código de rastreio: ${rastreio}.`, equipe: true })
+      const avisarEtapa = m.status !== pedido.status ? ['production', 'ready', 'delivered'].includes(m.status) : m.status === 'ready' && rastreio && rastreio !== pedido.tracking_code
       const antes = pedido.payment
       Object.assign(pedido, {
         status: m.status, payment: m.payment, priority: m.priority, items: itens, shipping_cents: inteiro(m.shipping_cents, 0, 9999999), discount_cents: inteiro(m.discount_cents, 0, 9999999),
@@ -295,6 +296,8 @@ export function rotasDoPainel(ctx) {
         pedido.log.push({ at: agora(), text: texto(t, 200), por: eu.name })
         registrar(`${code}: ${t}`, 'order', eu.name)
       }
+      if (avisarEtapa) enviarEtapa(pedido, site)
+      if (m.payment === 'paid' && antes !== 'paid') enviarPedido(pedido, site)
       return {}
     },
 
@@ -353,13 +356,15 @@ export function rotasDoPainel(ctx) {
     },
 
     // ----- suporte -----
-    'chamado-responder-equipe'({ sessao, id, body }) {
+    'chamado-responder-equipe'({ sessao, id, body }, site) {
       const eu = exige(sessao, 'suporte')
       const t = achar(dados().chamados, 'id', id, 'Chamado')
       body = texto(body, 4000)
       if (!body) throw erro('Escreva a resposta.')
       t.messages.push({ from_staff: true, autor: eu.name, body, created_at: agora() })
       Object.assign(t, { status: 'answered', updated_at: agora() })
+      const conta = dados().contas.find((c) => c.id === t.conta)
+      if (conta?.status === 'active') enviar('suporte', conta.email, respostaSuporte({ site, nome: conta.name, chamado: { id: t.id, codigo: t.code, assunto: t.subject, mensagem: body } }))
       registrar(`Chamado ${t.code} respondido.`, 'ticket', eu.name)
       return {}
     },

@@ -19,13 +19,19 @@ Contas para testar o site **no seu computador**. Elas não existem no site publi
 
 ## E-mails de teste
 
-Nada é enviado pela internet: tudo chega em http://localhost:5173/emails/.
+Tudo chega em http://localhost:5173/emails/ e nada sai pela internet, a menos que você ligue o envio real
+([SETUP.md](SETUP.md), 3.2).
 
 | E-mail | Como testar |
 |---|---|
 | Verifique seu e-mail | Crie uma conta em `/entrar/` (o CPF precisa ser válido) |
 | Esqueci minha senha | `/entrar/` › Esqueci minha senha |
-| Comprovante de compra | Logado, finalize o carrinho e clique em "Abrir WhatsApp"; ou no painel marque um pedido como pago |
+| Pedido recebido | Logado, finalize o carrinho e clique em "Abrir WhatsApp"; ou compre com Pix ou boleto |
+| Comprovante de compra | Pague a compra simulada; ou no painel marque um pedido como pago |
+| Etapa do pedido | No painel, mude para Em produção, Pronto ou Entregue; com o código de rastreio, o "Pronto" vira "A caminho" |
+| Compra vinculada | No painel, vincule uma compra do atendimento a um cliente com o aviso marcado |
+| Orçamento e suporte | Responda pelo painel |
+| Convite | No painel, cadastre um cliente ou funcionário |
 | Promoções | Painel › Configurações › Promoções; também chega ao confirmar uma conta que aceitou receber |
 
 As contas criadas e os e-mails ficam em `.local-teste/` (fora do git). Para voltar ao início, pare o

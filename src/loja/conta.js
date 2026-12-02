@@ -5,21 +5,24 @@ import { getMyProfile, isStaff, onAuthChange, signInWithGoogle, signOut } from '
 import { TEST_MODE, local, testSession } from '../lib/teste.js'
 import { iniciarLojaLogada } from './inicio-logado.js'
 import { api } from '../conta/dados.js'
+import { registrarPedido, pedirOrcamento, favoritar, favoritosDaConta } from './supabase.js'
 
 window.QuartzoConta = {
   configured: isSupabaseConfigured,
   // O Google volta por /entrar/ (cadastro do primeiro acesso) e de lá segue para `voltar`.
   entrar: (voltar = '/') => signInWithGoogle(`${location.origin}/entrar/?voltar=${encodeURIComponent(voltar)}`),
   sair: () => signOut(),
-  /** Resumo do pedido por e-mail. Por enquanto só no modo de teste; devolve o e-mail usado ou ''. */
-  enviarPedido: async (pedido) => (TEST_MODE ? (await local('pedido', { pedido })).email : ''),
+  /** Pedido combinado pelo WhatsApp: no Supabase fica registrado na conta; no modo de teste sai um e-mail. */
+  enviarPedido: async (pedido) => (TEST_MODE ? { email: (await local('pedido', { pedido })).email } : isSupabaseConfigured ? { code: await registrarPedido(pedido) } : {}),
+  /** Coração da loja: salva na conta. */
+  favoritar: async (id, salvo) => { if (isSupabaseConfigured) await favoritar(id, salvo) },
   /** Compra simulada (public/js/pagamento.js): só no modo de teste. */
   simular: TEST_MODE,
   enderecos: () => api.addresses(),
   salvarEndereco: (address) => api.saveAddress(address),
   comprar: async (dados) => (await local('comprar', dados)).pedido,
   /** Pedido de orçamento: vai para o painel da equipe. Devolve o código (ORC-…) ou ''. */
-  orcamento: async (dados) => (TEST_MODE ? (await local('orcamento-pedir', dados)).code : ''),
+  orcamento: async (dados) => (TEST_MODE ? (await local('orcamento-pedir', dados)).code : isSupabaseConfigured ? await pedirOrcamento(dados) : ''),
   pedido: async (code) => (await api.orders()).find((o) => o.code === code && o.simulado),
   pagarSimulado: async (code) => (await local('pagar-simulado', { code })).pedido,
   /** Cupons disponíveis da conta e "tenho um código" (public/js/cupom.js). */
@@ -63,6 +66,11 @@ if (TEST_MODE) {
     const user = session?.user
     const meta = user?.user_metadata ?? {}
     const staff = user ? isStaff(await getMyProfile().catch(() => null)) : false
+    // Os favoritos da conta valem em qualquer aparelho.
+    if (user && !staff) {
+      const ids = await favoritosDaConta().catch(() => null)
+      if (ids) localStorage.setItem(`quartzo-favorites-${user.email}`, JSON.stringify(ids))
+    }
     setAccount(user
       ? { email: user.email, name: meta.full_name || meta.name || user.email.split('@')[0], avatar: meta.avatar_url || meta.picture || '', staff }
       : null)

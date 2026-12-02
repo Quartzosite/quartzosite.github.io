@@ -130,6 +130,14 @@
     // "sender_name": "Admin",
   },
 
+  // Login com CPF e senha (supabase/functions/login-cpf). É público: quem chama ainda não tem sessão.
+  "functions": {
+    "login-cpf": { "verify_jwt": false },
+    // Fila de e-mails: a primeira confere um segredo do banco; a segunda é o "cancelar inscrição" dos e-mails.
+    "enviar-emails": { "verify_jwt": false, "import_map": "./functions/enviar-emails/deno.json" },
+    "descadastrar": { "verify_jwt": false, "import_map": "./functions/descadastrar/deno.json" }
+  },
+
   "storage": {
     "enabled": true,
     // The maximum file size allowed (e.g. "5MB", "500KB").
@@ -157,12 +165,7 @@
 
     // Store analytical data in S3 for running ETL jobs over Iceberg Catalog
     // This feature is only available on the hosted platform.
-    // Login com CPF e senha (supabase/functions/login-cpf). É público: quem chama ainda não tem sessão.
-  "functions": {
-    "login-cpf": { "verify_jwt": false }
-  },
-
-  "analytics": {
+    "analytics": {
       "enabled": false,
       "max_namespaces": 5,
       "max_tables": 10,
@@ -493,7 +496,7 @@
     // },
   },
 
-  "analytics": {
+    "analytics": {
     "enabled": true,
     "port": 54327,
     // Configure one of the supported backends: `postgres`, `bigquery`.

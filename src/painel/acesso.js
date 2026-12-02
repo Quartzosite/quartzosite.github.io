@@ -2,11 +2,14 @@
 // Quem não estiver logado como equipe vai para /entrar/ e volta para cá depois do login.
 import { isSupabaseConfigured } from '../lib/supabase.js'
 import { ROLE_LABELS, getMyProfile, isStaff, signOut } from '../lib/auth.js'
+import { painelSupabase } from './supabase.js'
 import { TEST_MODE, local, testSession, testSignOut } from '../lib/teste.js'
 
-// Os dados do painel (public/js/painel.js e painel-gestao.js) vêm do servidor local de testes.
-if (TEST_MODE) {
-  window.QuartzoLocal = local
+// Os dados do painel (public/js/painel.js e painel-gestao.js) vêm do Supabase ou do servidor local de testes.
+if (TEST_MODE) window.QuartzoLocal = local
+else if (isSupabaseConfigured) {
+  window.QuartzoLocal = painelSupabase
+  window.QuartzoSemEmail = true // sem caixa de teste e sem convites por e-mail (os outros saem pela fila)
 }
 
 async function currentProfile() {

@@ -82,7 +82,8 @@ function publishOrders() {
 // Ao abrir: usa os produtos da loja e, na primeira vez, soma os que só existiam neste navegador.
 async function syncProducts() {
   try {
-    const {produtos}=await window.QuartzoLocal('produtos-listar');
+    const {produtos,promos}=await window.QuartzoLocal('produtos-listar');
+    if(promos){window.PROMOCOES=promos;state.settings.promos={...promos};}
     const isAd=p=>PRODUTOS_ML.some(m=>m.id===p.id);
     if(produtos){
       const merged=[...produtos];
@@ -218,7 +219,7 @@ function catalogNormalize(value) { return String(value||'').toLocaleLowerCase('p
 function catalogClone(value) { return JSON.parse(JSON.stringify(value)); }
 function catalogArg(value) { return esc(JSON.stringify(value)); }
 function catalogImage(product) {
-  if (product.image && /^(data:image\/(png|jpeg|webp|gif);base64,|\/fotos-produtos\/)/i.test(product.image)) return product.image;
+  if (product.image && /^(data:image\/(png|jpeg|webp|gif);base64,|\/fotos-produtos\/|https:\/\/[^\s"<>]+$)/i.test(product.image)) return product.image;
   return assets[product.img] || '';
 }
 function catalogImageMarkup(product, css='product-thumb') {
@@ -406,12 +407,12 @@ function updatePromo(id,value) {
 function renderPromoEmailCard(s) {
   const total=Object.keys(settingsMerged().promos).length;
   if(window.QuartzoLocal)window.QuartzoLocal('promocoes-inscritos').then(r=>{if($('promoSubscribers'))$('promoSubscribers').textContent=r.total;}).catch(()=>{});
-  return `<aside class="settings-preview sticky-card su-promo-email"><div class="su-preview-heading"><span>${ic('mail',17)} E-mail de promoções</span></div><div class="details-list"><div><span>Itens em promoção</span><b>${total}</b></div><div><span>Clientes que aceitaram</span><b id="promoSubscribers">—</b></div></div><p class="help">Vai só para quem marcou “Quero receber promoções e novidades por e-mail” e confirmou o e-mail. Quem cria a conta agora recebe os itens em promoção logo depois de confirmar.</p><button id="promoSendBtn" class="btn primary full" type="button" onclick="sendPromoEmail()" ${total&&window.QuartzoLocal?'':'disabled'}>${ic('mail',16)} Enviar e-mail agora</button>${window.QuartzoLocal?'<a class="btn secondary full" style="margin-top:8px" href="/emails/" target="_blank">Ver caixa de teste</a>':''}</aside>`;
+  return `<aside class="settings-preview sticky-card su-promo-email"><div class="su-preview-heading"><span>${ic('mail',17)} E-mail de promoções</span></div><div class="details-list"><div><span>Itens em promoção</span><b>${total}</b></div><div><span>Clientes que aceitaram</span><b id="promoSubscribers">—</b></div></div><p class="help">Vai só para quem marcou “Quero receber promoções e novidades por e-mail” e confirmou o e-mail. ${window.QuartzoSemEmail?'':'Quem cria a conta agora recebe os itens em promoção logo depois de confirmar.'}</p><button id="promoSendBtn" class="btn primary full" type="button" onclick="sendPromoEmail()" ${total&&window.QuartzoLocal?'':'disabled'}>${ic('mail',16)} Enviar e-mail agora</button>${window.QuartzoLocal&&!window.QuartzoSemEmail?'<a class="btn secondary full" style="margin-top:8px" href="/emails/" target="_blank">Ver caixa de teste</a>':''}</aside>`;
 }
 async function publishPromos() {
   if(!window.QuartzoLocal)return;
   const mapa=state.settings.promos;
-  const itens=promoProducts().filter(p=>mapa[p.id]).map(p=>({id:p.id,nome:p.name,imagem:productImage(p),preco:p.price,precoPromo:promoPrice(p,mapa[p.id]),desconto:mapa[p.id]}));
+  const itens=promoProducts().filter(p=>mapa[p.id]).map(p=>({id:p.id,nome:p.name,imagem:p.image||p.img,preco:p.price,precoPromo:promoPrice(p,mapa[p.id]),desconto:mapa[p.id]}));
   try{await window.QuartzoLocal('promocoes-salvar',{mapa,itens});window.PROMOCOES={...mapa};}
   catch(e){toast('As promoções não foram para a loja: '+e.message,'error');}
 }
@@ -625,15 +626,13 @@ function updateOrderField(id,field,value) {
   if(field==='assigneeId')text=value?'Responsável alterado para '+state.users.find(u=>u.id===value).name+'.':'Responsável removido.';
   if(field==='trackingCode')text=value?'Código de rastreio: '+value+'.':'Código de rastreio removido.';
   orderLog(order,text);saveState('Pedido atualizado.');render();
-  if(field==='payment'&&value==='paid'&&customerFor(order).email)sendReceipt(id);
 }
-// Comprovante de compra por e-mail (pedido pago).
+// Reenvia o comprovante. Ao marcar como pago, ele já sai sozinho.
 async function sendReceipt(id) {
   const order=state.orders.find(o=>o.id===id);if(!order)return;
   if(!window.QuartzoLocal)return toast('O envio de e-mails ainda não está ativado.','warning');
-  const c=customerFor(order);
   try{
-    const {email}=await window.QuartzoLocal('comprovante',{para:c.email,nome:c.name,pedido:{codigo:order.id,data:order.createdAt,frete:Number(order.shipping||0),desconto:Number(order.discount||0),itens:order.items.map(i=>({nome:i.productName,qtd:Number(i.qty),preco:Number(i.unitPrice),detalhe:[i.color&&colorLabel(i.color),i.text].filter(Boolean).join(' · ')})),simulado:Boolean(order.site)}});
+    const {email}=await window.QuartzoLocal('comprovante',{code:id});
     orderLog(order,'Comprovante enviado para '+email+'.');saveState('Comprovante enviado para '+email+'.');render();
   }catch(e){toast('O comprovante não foi enviado: '+e.message,'error');}
 }

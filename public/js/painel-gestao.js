@@ -252,7 +252,7 @@ async function responderOrcamento(event, code) {
   event.preventDefault();
   const f = event.target, botao = f.querySelector('button');
   botao.disabled = true;
-  if (!await enviarPainel('orcamento-responder', { code, ...Object.fromEntries(new FormData(f)) }, (r) => `Resposta enviada para ${r.email}.`)) botao.disabled = false;
+  if (!await enviarPainel('orcamento-responder', { code, ...Object.fromEntries(new FormData(f)) }, (r) => r.email ? `Resposta enviada para ${r.email}.` : 'Resposta salva. Avise o cliente pelo WhatsApp ou e-mail.')) botao.disabled = false;
 }
 function salvarOrcamento(event, code) { event.preventDefault(); return enviarPainel('orcamento-atualizar', { code, ...Object.fromEntries(new FormData(event.target)) }, 'Orçamento atualizado.'); }
 

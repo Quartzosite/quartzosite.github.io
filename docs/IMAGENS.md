@@ -9,6 +9,7 @@ As imagens atuais (`public/img/*.webp`) são recortes pequenos (~180×130 px) e 
 | `marca/simbolo.webp`, `marca/favicon-64.png`, `marca/apple-touch-icon.png` | Cristal com "Q" (fundo removido) |
 | `marca/logo-horizontal.webp`, `marca/og-image.jpg` | Logo horizontal (login do painel e prévia de link) |
 | `marca/logo-email.png` | Cristal com "Q" em PNG, para o topo dos e-mails |
+| `email/ml101.png` a `ml112.png` | Fotos dos anúncios em PNG para o e-mail de promoções (o Outlook não abre WebP) |
 | `marca/cristal.webp` | Cristal sem "Q" (decoração do banner escuro) |
 | `heroPrint.webp`, `hero3d.webp` | Foto impressora 3D + camiseta + caneca |
 | `grafica.webp`, `printer.webp` | Foto impressora de grande formato |

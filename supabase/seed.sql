@@ -1,71 +1,4 @@
--- Dados iniciais (rodam no `npm run db:reset` do Supabase local).
--- Valores tirados dos mocks em docs/mocks. Produtos: dois anúncios do Mercado Livre, só para testar a loja.
-
-insert into public.store_settings (id, description, city, state, hours) values (
-  1,
-  'Impressão, personalização e impressão 3D.',
-  '', 'MG',
-  '[{"day":"Segunda-feira","enabled":true,"open":"09:00","close":"18:00"},
-    {"day":"Terça-feira","enabled":true,"open":"09:00","close":"18:00"},
-    {"day":"Quarta-feira","enabled":true,"open":"09:00","close":"18:00"},
-    {"day":"Quinta-feira","enabled":true,"open":"09:00","close":"18:00"},
-    {"day":"Sexta-feira","enabled":true,"open":"09:00","close":"18:00"},
-    {"day":"Sábado","enabled":false,"open":"09:00","close":"13:00"},
-    {"day":"Domingo","enabled":false,"open":"09:00","close":"13:00"}]'
-);
-
-insert into public.categories (slug, name, subtitle, position) values
-  ('grafica',        'Gráfica',        'Impressos e comunicação', 1),
-  ('impressao-3d',   'Impressão 3D',   'Peças e decoração',       2),
-  ('personalizados', 'Personalizados', 'Presentes exclusivos',    3),
-  ('papelaria',      'Papelaria',      'Cadernos e escritório',   4);
-
-insert into public.collections (slug, name, position) values
-  ('mais-vendidos', 'Mais vendidos', 1),
-  ('novidades',     'Novidades',     2),
-  ('natal',         'Natal',         3),
-  ('presentes',     'Presentes',     4),
-  ('empresas',      'Empresas',      5),
-  ('casa-decor',    'Casa & Decor',  6),
-  ('volta-as-aulas','Volta às aulas',7);
-
-insert into public.colors (hex, name, position) values
-  ('#ffffff', 'Branco', 1),     ('#171717', 'Preto', 2),        ('#fff6e6', 'Creme', 3),
-  ('#ffc8d9', 'Rosa claro', 4), ('#ff007a', 'Magenta', 5),      ('#00c8ff', 'Ciano', 6),
-  ('#ffd600', 'Amarelo', 7),    ('#188a45', 'Verde', 8),        ('#d73f50', 'Vermelho', 9),
-  ('#f2eee5', 'Off-white', 10), ('#bc8d65', 'Caramelo', 11),    ('#355840', 'Verde escuro', 12),
-  ('#9d503a', 'Marrom', 13);
-
-insert into public.catalog_filters (id, name, type, field, position, min_value, max_value) values
-  ('category',     'Categoria',      'select',      'category',     1, null, null),
-  ('collection',   'Coleção',        'multiselect', 'collection',   2, null, null),
-  ('colors',       'Cor do produto', 'color',       'colors',       3, null, null),
-  ('availability', 'Disponibilidade','multiselect', 'availability', 4, null, null),
-  ('price',        'Preço',          'range',       'price',        5, 0, 150);
-
-insert into public.catalog_filter_options (filter_id, label, value, position) values
-  ('availability', 'Pronta entrega', 'ready', 1),
-  ('availability', 'Sob encomenda',  'made_to_order', 2);
-insert into public.catalog_filter_options (filter_id, label, value, position)
-  select 'colors', name, hex, position from public.colors where position <= 9;
-insert into public.catalog_filter_options (filter_id, label, value, position)
-  select 'category', name, slug, position from public.categories;
-insert into public.catalog_filter_options (filter_id, label, value, position)
-  select 'collection', name, slug, position from public.collections;
-
-insert into public.products
-  (slug, sku, name, description, category_id, collection_id, price_cents, status, availability, stock, colors, customizable, featured, position)
-values
-  ('kit-natal-trico-5-pecas', 'QT-101', 'Kit Natal Tricô 5 Peças',
-   'Boneco de neve, Papai Noel, árvore de Natal, placa “Feliz Natal” e bandeja marrom. Textura de tricô feita em impressão 3D.',
-   (select id from public.categories where slug = 'impressao-3d'),
-   (select id from public.collections where slug = 'natal'),
-   5999, 'active', 'made_to_order', 0, '{}', false, true, 1),
-  ('vila-de-natal-casinhas-iluminadas-e-arvore-decorativa', 'QT-104', 'Vila de Natal Casinhas Iluminadas e Árvore Decorativa',
-   'Três casinhas, uma igreja e uma mini árvore com estrela. Vem com quatro bases de encaixe e quatro velas de LED com bateria.',
-   (select id from public.categories where slug = 'impressao-3d'),
-   (select id from public.collections where slug = 'natal'),
-   7899, 'active', 'made_to_order', 0, '{}', false, false, 2);
+-- Exemplos para o Supabase LOCAL (npm run db:reset). A loja e os produtos vêm das migrations.
 
 -- =====================================================================
 -- Contas de teste do Supabase LOCAL (veja docs/CONTAS-DE-TESTE.md).
@@ -103,10 +36,10 @@ values
   ('c0000000-0000-4000-8000-000000000002', 'Maria Souza', '5531987654321', 'production', 'paid', 5999, 'pickup', 0, '', now() - interval '3 days', current_date + 4),
   ('c0000000-0000-4000-8000-000000000002', 'Maria Souza', '5531987654321', 'delivered', 'paid', 9399, 'delivery', 1500, 'QB123456789BR', now() - interval '25 days', current_date - 18);
 insert into public.order_items (order_id, product_id, product_name, qty, unit_price_cents, color, custom_text, font)
-select o.id, 1, 'Kit Natal Tricô 5 Peças', 1, 5999, '', '', '' from public.orders o
+select o.id, 101, 'Kit Natal Tricô 5 Peças', 1, 5999, '', '', '' from public.orders o
 where o.customer_id = 'c0000000-0000-4000-8000-000000000002' and o.status = 'production';
 insert into public.order_items (order_id, product_id, product_name, qty, unit_price_cents, color, custom_text, font)
-select o.id, 2, 'Vila de Natal Casinhas Iluminadas e Árvore Decorativa', 1, 7899, '', '', '' from public.orders o
+select o.id, 104, 'Vila de Natal Casinhas Iluminadas e Árvore Decorativa', 1, 7899, '', '', '' from public.orders o
 where o.customer_id = 'c0000000-0000-4000-8000-000000000002' and o.status = 'delivered';
 
 insert into public.coupons (code, description, kind, value, min_order_cents, expires_at, is_public)
@@ -132,3 +65,6 @@ from public.support_tickets t where t.subject = 'Posso trocar a fonte do cartão
 insert into public.support_messages (ticket_id, author_id, from_staff, body)
 select t.id, 'a0000000-0000-4000-8000-000000000001', true, 'Oi, Maria! Dá sim, a arte ainda não foi para produção. Qual fonte você prefere?'
 from public.support_tickets t where t.subject = 'Posso trocar a fonte do cartão?';
+
+-- Os exemplos acima não viram e-mail.
+update public.email_fila set status = 'cancelado', erro = 'Exemplo.';

@@ -81,9 +81,15 @@ async function uid() {
   if (!data.session) throw new Error('Entre na sua conta.')
   return data.session.user.id
 }
-function publicImage(path) {
-  return path ? db().storage.from('product-images').getPublicUrl(path).data.publicUrl : ''
+/** Foto do produto: a enviada no painel ou a do anúncio (catalogo-teste.js). */
+async function fotos() {
+  const { PRODUTOS_TESTE } = await import('./catalogo-teste.js')
+  const anuncio = (id) => PRODUTOS_TESTE.find((p) => p.id === id)?.img
+  return (p, id = p?.id) => (/^(https:\/)?\//.test(p?.image_path || '') ? p.image_path : '')
+    || anuncio(Number(p?.img_key?.replace('ml', ''))) || anuncio(id) || '/img/marca/simbolo.webp'
 }
+// Só as colunas que o cliente pode ver (as da equipe ficam fora do alcance dele).
+const ORDER_FIELDS = 'id, code, customer_name, source, status, payment, paid_cents, due_date, delivery_type, delivery_address, shipping_method, shipping_cents, discount_cents, coupon_code, wallet_cents, method, installments, tracking_code, customer_note, created_at, updated_at'
 function check({ data, error }) {
   if (error) throw error
   return data
@@ -93,23 +99,26 @@ const supabaseSource = {
   async profile() { try { return await getMyProfile() } catch { return null } },
   async signOut() { await signOut() },
   async orders() {
+    const foto = await fotos()
     const rows = check(await db().from('orders')
-      .select('*, items:order_items(*, product:products(image_path, price_unit)), events:order_events(at, text)')
+      .select(`${ORDER_FIELDS}, items:order_items(*, product:products(id, image_path, img_key, price_unit)), events:order_events(at, text)`)
+      .eq('customer_id', await uid())
       .order('created_at', { ascending: false }))
     return rows.map((o) => ({
       ...o,
-      items: o.items.map((i) => ({ ...i, image: publicImage(i.product?.image_path), unit: i.product?.price_unit })),
+      items: o.items.map((i) => ({ ...i, image: i.image || foto(i.product, i.product_id), unit: i.product?.price_unit })),
       events: [...o.events].sort((a, b) => a.at.localeCompare(b.at)),
     }))
   },
   async favorites() {
+    const foto = await fotos()
     const rows = check(await db().from('favorites')
-      .select('product:products(id, slug, name, price_cents, discount_percent, image_path, availability, category:categories(name))')
+      .select('product:products(id, slug, name, price_cents, discount_percent, image_path, img_key, availability, category:categories(name))')
       .order('created_at', { ascending: false }))
     return rows.map(({ product: p }) => p && comPromo({
       id: p.id, name: p.name, price_cents: p.price_cents, category: p.category?.name || '',
       stock: p.availability === 'ready' ? 'Pronta entrega' : 'Sob encomenda',
-      image: publicImage(p.image_path), href: `/#/produto/${p.id}/${p.slug}`,
+      image: foto(p), href: `/#/produto/${p.id}/${p.slug}`,
     }, p.discount_percent)).filter(Boolean)
   },
   async removeFavorite(id) {
@@ -134,7 +143,7 @@ const supabaseSource = {
   },
   async tickets() {
     const rows = check(await db().from('support_tickets')
-      .select('*, order:orders(code), messages:support_messages(from_staff, body, created_at)')
+      .select('id, code, category, subject, status, created_at, updated_at, order:orders(code), messages:support_messages(from_staff, body, created_at)')
       .order('updated_at', { ascending: false }))
     return rows.map((t) => ({ ...t, order_code: t.order?.code || '', messages: [...t.messages].sort((a, b) => a.created_at.localeCompare(b.created_at)) }))
   },
@@ -167,13 +176,14 @@ const supabaseSource = {
   async saveProfile(fields) { return updateMyProfile(fields) },
   async changePassword(pw) { await updatePassword(pw) },
   async catalog() {
+    const foto = await fotos()
     const rows = check(await db().from('products')
-      .select('id, slug, name, price_cents, discount_percent, image_path, availability, featured, category:categories(name)')
+      .select('id, slug, name, price_cents, discount_percent, image_path, img_key, availability, featured, category:categories(name)')
       .eq('status', 'active').order('featured', { ascending: false }).order('position'))
     return rows.map((p) => comPromo({
       id: p.id, name: p.name, price_cents: p.price_cents, category: p.category?.name || '',
       stock: p.availability === 'ready' ? 'Pronta entrega' : 'Sob encomenda',
-      image: publicImage(p.image_path), href: `/#/produto/${p.id}/${p.slug}`,
+      image: foto(p), href: `/#/produto/${p.id}/${p.slug}`,
     }, p.discount_percent))
   },
 }

@@ -17,6 +17,8 @@
   #lista button[aria-current=true]{background:#fff0f6;box-shadow:inset 3px 0 #ff007a}
   #lista small{display:block;color:#74736f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #lista b{display:block}
+  .envio{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:99px;background:#f1efea;color:#5f5e5a;font-size:12px;font-weight:600}
+  .envio.enviado{background:#dff3e4;color:#1d6b3f}.envio.erro{background:#ffe1e1;color:#a11}.envio.enviando{background:#dff7ff;color:#00617d}
   #vazio{padding:40px 24px;color:#74736f;text-align:center}
   #leitura{display:grid;grid-template-rows:auto 1fr;min-width:0;min-height:0}
   #cab{padding:14px 22px;border-bottom:1px solid #e8e5de;background:#fff}
@@ -26,7 +28,7 @@
 </style>
 </head>
 <body>
-<header><b>Caixa de e-mails de teste</b><span>Só no seu computador: nada aqui foi enviado pela internet.</span><a href="/entrar/">Entrar / criar conta</a><button id="limpar">Limpar caixa</button></header>
+<header><b>Caixa de e-mails de teste</b><span id="modo">Só no seu computador: nada aqui foi enviado pela internet.</span><a href="/entrar/">Entrar / criar conta</a><button id="limpar">Limpar caixa</button></header>
 <main>
   <nav id="lista" aria-label="E-mails"></nav>
   <section id="leitura"><div id="cab"></div><iframe id="corpo" title="E-mail" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe></section>
@@ -40,26 +42,33 @@ const chamar = async (rota) => {
   if (!r.ok) throw new Error()
   return r.json()
 }
+const ESTADOS = { teste: 'Só na caixa', enviando: 'Enviando…', enviado: 'Enviado pelo Gmail', erro: 'Não enviado' }
+const selo = (e) => { const v = e.envio || { estado: 'teste' }; return `<span class="envio ${v.estado}">${ESTADOS[v.estado]}${v.mensagem ? ': ' + esc(v.mensagem) : ''}</span>` }
+const cabecalho = (e) => `<b>${esc(e.assunto)}</b><small>Para: ${esc(e.para)}</small>${selo(e)}`
 function ler(id) {
   atual = id
   const e = emails.find((x) => x.id === id)
-  $('cab').innerHTML = e ? `<b>${esc(e.assunto)}</b><small>Para: ${esc(e.para)}</small>` : ''
+  $('cab').innerHTML = e ? cabecalho(e) : ''
   $('corpo').srcdoc = e ? e.html.replace('<head>', '<head><base target="_blank">') : ''
   desenhar()
 }
 function desenhar() {
-  $('lista').innerHTML = emails.length ? emails.map((e) => `<button data-id="${e.id}" aria-current="${e.id === atual}"><b>${esc(e.assunto)}</b><small>${esc(e.para)}</small><small>${new Date(e.em).toLocaleString('pt-BR')}</small></button>`).join('')
+  $('lista').innerHTML = emails.length ? emails.map((e) => `<button data-id="${e.id}" aria-current="${e.id === atual}"><b>${esc(e.assunto)}</b><small>${esc(e.para)}</small>${selo(e)}<small>${new Date(e.em).toLocaleString('pt-BR')}</small></button>`).join('')
     : '<div id="vazio"><b>Nenhum e-mail ainda</b><br>Crie uma conta, peça uma senha nova ou finalize um pedido.</div>'
 }
 $('lista').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) ler(b.dataset.id) })
 $('limpar').addEventListener('click', async () => { await chamar('emails-limpar'); emails = []; ler('') })
 async function atualizar() {
   try {
-    const novos = (await chamar('emails')).emails
-    if (novos.map((e) => e.id).join() === emails.map((e) => e.id).join() && emails.length) return
+    const { emails: novos, real } = await chamar('emails')
+    $('modo').textContent = real ? 'Envio real ligado: sai pelo Gmail só para os endereços de EMAIL_PERMITIDOS.' : 'Só no seu computador: nada aqui foi enviado pela internet.'
+    const chave = (l) => l.map((e) => e.id + e.envio?.estado).join()
+    if (chave(novos) === chave(emails) && emails.length) return
     emails = novos
-    if (!emails.some((e) => e.id === atual)) ler(emails[0]?.id || '')
-    else desenhar()
+    const aberto = emails.find((e) => e.id === atual)
+    if (!aberto) return ler(emails[0]?.id || '')
+    $('cab').innerHTML = cabecalho(aberto)
+    desenhar()
   } catch { /* servidor reiniciando */ }
 }
 atualizar()

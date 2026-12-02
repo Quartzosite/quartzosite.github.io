@@ -57,12 +57,6 @@ export function formatCpf(value) {
     .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2')
 }
 
-export async function isCpfInUse(cpf) {
-  const { data, error } = await requireClient().rpc('cpf_em_uso', { cpf: onlyDigits(cpf) })
-  if (error) throw error
-  return Boolean(data)
-}
-
 // ---------- Login ----------
 /**
  * Login com Google. Depois do login o Google volta para `redirectTo`

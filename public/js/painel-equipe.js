@@ -120,14 +120,14 @@ function renderEquipe() {
   const time = equipe();
   const cartao = (u) => {
     const own = u.id === state.currentUserId, id = esc(u.id), chamados = state.tickets.filter((t) => t.assignee === u.id && t.status !== 'closed').length, pedidos = state.orders.filter((o) => o.assigneeId === u.id && isActiveOrder(o)).length;
-    return `<article class="eq-card ${u.status === 'blocked' ? 'off' : ''}"><header>${avatar(u.name)}<div><h3>${esc(u.name)}${own ? '<span class="su-own-label">Você</span>' : ''}</h3><p title="${esc(u.email)}">${esc(u.email)}</p>${u.status === 'active' && !u.confirmado ? statusBadge('Convite enviado', 'amber') : situacaoUsuario(u)}</div></header>
+    return `<article class="eq-card ${u.status === 'blocked' ? 'off' : ''}"><header>${avatar(u.name)}<div><h3>${esc(u.name)}${own ? '<span class="su-own-label">Você</span>' : ''}</h3><p title="${esc(u.email)}">${esc(u.email)}</p>${u.status === 'active' && !u.confirmado ? statusBadge(window.QuartzoSemEmail ? 'Aguardando o cadastro' : 'Convite enviado', 'amber') : situacaoUsuario(u)}</div></header>
       <div class="eq-cargo cargo-${u.role}">${ic(CARGO_ICONE[u.role], 17)}<b>${suRole(u.role).label}</b>${u.personalizada ? '<small>permissões próprias</small>' : ''}</div>
       <div class="eq-areas">${u.role === 'admin' ? '<span>Acesso completo</span>' : u.permissoes.map((a) => `<span>${AREAS_PAINEL[a][1]}</span>`).join('')}</div>
       <dl><div><dt>Chamados</dt><dd>${chamados}</dd></div><div><dt>Pedidos</dt><dd>${pedidos}</dd></div><div><dt>Último acesso</dt><dd>${u.lastLogin ? fmtDate(u.lastLogin) : '—'}</dd></div></dl>
       <footer><button class="btn secondary" onclick="openFuncionario('${id}')">${ic('edit', 16)}Editar e permissões</button><button class="icon-btn" title="${own ? 'Sua própria conta' : u.status === 'active' ? 'Bloquear' : 'Reativar'}" aria-label="${u.status === 'active' ? 'Bloquear' : 'Reativar'} ${esc(u.name)}" ${own ? 'disabled' : ''} onclick="toggleUserAccess('${id}')">${ic(u.status === 'active' ? 'lock' : 'checkCircle', 17)}</button><button class="icon-btn" title="Excluir" aria-label="Excluir ${esc(u.name)}" ${own ? 'disabled' : ''} onclick="deleteUser('${id}')">${ic('trash', 17)}</button></footer></article>`;
   };
   return `<div class="page-heading"><div><div class="eyebrow">Gestão da loja</div><h1>Equipe</h1><p>Quem trabalha na Quartzo e o que cada pessoa pode fazer no painel.</p></div><div class="page-actions"><button class="btn primary" onclick="openFuncionario()">${ic('plus')}Adicionar funcionário</button></div></div>
-    <div class="eq-grid">${time.map(cartao).join('')}<button class="eq-novo" onclick="openFuncionario()"><span>${ic('plus', 24)}</span><b>Adicionar funcionário</b><small>A pessoa recebe um convite por e-mail</small></button></div>`;
+    <div class="eq-grid">${time.map(cartao).join('')}<button class="eq-novo" onclick="openFuncionario()"><span>${ic('plus', 24)}</span><b>Adicionar funcionário</b><small>${window.QuartzoSemEmail ? 'A pessoa cria a conta com o e-mail convidado' : 'A pessoa recebe um convite por e-mail'}</small></button></div>`;
 }
 function openFuncionario(id = '') {
   const u = id ? state.users.find((x) => x.id === id) : { name: '', email: '', phone: '', role: 'atendimento', status: 'active', permissoes: [...PADRAO_CARGO.atendimento] };
@@ -138,7 +138,7 @@ function openFuncionario(id = '') {
     <div class="form-grid"><label class="field">Nome completo<input id="fnNome" required minlength="2" maxlength="80" value="${esc(u.name)}"></label><label class="field">E-mail<input id="fnEmail" type="email" required maxlength="120" value="${esc(u.email)}" placeholder="nome@email.com" ${id ? 'disabled' : ''}></label><label class="field">WhatsApp (opcional)<input id="fnFone" type="tel" maxlength="20" value="${esc(u.phone)}" placeholder="DDD + número"></label>${id && !own ? `<label class="field">Situação<select id="fnStatus"><option value="active" ${attrSelected(u.status, 'active')}>Ativo</option><option value="blocked" ${attrSelected(u.status, 'blocked')}>Bloqueado</option></select></label>` : ''}</div>
     <h3 class="bloco-titulo">Cargo</h3><div class="cargo-ops">${['admin', 'atendimento', 'producao'].map((c) => `<button type="button" class="cargo-op cargo-${c}" data-cargo="${c}" ${own ? 'disabled' : ''} onclick="escolherCargo('${c}')"><span>${ic(CARGO_ICONE[c], 20)}</span><b>${suRole(c).label}</b><small>${suRole(c).description}</small></button>`).join('')}</div>
     <div class="bloco-titulo-linha"><h3 class="bloco-titulo">Permissões</h3><button type="button" class="text-button" id="fnPadrao" onclick="escolherCargo(ui.funcionario.role)">Usar o padrão do cargo</button></div><div class="perm-grid" id="fnPerms"></div></form>`,
-  footer: `<button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary" type="submit" form="funcForm">${ic(id ? 'save' : 'mail', 17)}${id ? 'Salvar' : 'Adicionar e enviar convite'}</button>` });
+  footer: `<button class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary" type="submit" form="funcForm">${ic(id ? 'save' : 'mail', 17)}${id ? 'Salvar' : window.QuartzoSemEmail ? 'Adicionar' : 'Adicionar e enviar convite'}</button>` });
   desenharPermissoes();
 }
 function escolherCargo(role) { Object.assign(ui.funcionario, { role, permissoes: new Set(PADRAO_CARGO[role]) }); desenharPermissoes(); }
@@ -152,7 +152,7 @@ function desenharPermissoes() {
 async function salvarFuncionario(event) {
   event.preventDefault();
   const f = ui.funcionario, perms = [...f.permissoes], padrao = String([...perms].sort()) === String([...PADRAO_CARGO[f.role]].sort());
-  const r = await enviarPainel('funcionario-salvar', { id: f.id, name: $('fnNome').value, email: $('fnEmail').value, phone: $('fnFone').value, role: f.role, status: $('fnStatus')?.value || 'active', permissoes: f.role === 'admin' || padrao ? null : perms }, f.id ? 'Funcionário atualizado.' : 'Funcionário adicionado. O convite foi enviado por e-mail.');
+  const r = await enviarPainel('funcionario-salvar', { id: f.id, name: $('fnNome').value, email: $('fnEmail').value, phone: $('fnFone').value, role: f.role, status: $('fnStatus')?.value || 'active', permissoes: f.role === 'admin' || padrao ? null : perms }, f.id ? 'Funcionário atualizado.' : window.QuartzoSemEmail ? 'Funcionário adicionado. A pessoa já pode criar a conta em /entrar/ com este e-mail.' : 'Funcionário adicionado. O convite foi enviado por e-mail.');
   if (r) closeModal();
 }
 

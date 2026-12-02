@@ -1,12 +1,15 @@
 // Servidor local de testes (só no `npm run dev` e sem Supabase): contas, e-mails, compras e produtos.
 // As rotas do painel e da conta do cliente ficam em rotas-painel.js.
-// NADA é enviado pela internet: os e-mails ficam na caixa http://localhost:5173/emails/.
+// Os e-mails ficam na caixa http://localhost:5173/emails/. Com EMAIL_REAL=1 no .env.local, também saem pelo Gmail,
+// mas só para os endereços de EMAIL_PERMITIDOS (docs/SETUP.md, 3.2).
 // Os dados ficam em .local-teste/dados.json (fora do git). Apague a pasta para recomeçar.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { loadEnv } from 'vite'
 import { CONTAS_TESTE } from '../src/lib/contas-teste.js'
-import { comprovante, promocoes, redefinirSenha, verificarEmail } from '../src/emails/modelos.js'
+import { SITE_PUBLICO, compraVinculada, comprovante, etapaPedido, pedidoRecebido, promocoes, redefinirSenha, verificarEmail } from '../src/emails/modelos.js'
+import { criarEnvio, explicarErro } from '../src/emails/envio.js'
 import { cuponsIniciais, filtrosPadrao, rotasDoPainel } from './rotas-painel.js'
 
 const HOUR = 3_600_000
@@ -29,6 +32,7 @@ const senhaForte = (s) => typeof s === 'string' && s.length >= 8 && s.length <= 
 
 export function servidorLocal() {
   let root, pasta, arquivo, dados, ligado = false
+  let gmail = null, permitidos = new Set(), parado = '', filaReal = Promise.resolve()
 
   const padrao = () => ({
     contas: CONTAS_TESTE.map((c) => ({ ...c.profile, login: c.login, senha: hashSenha(c.password), confirmado: true, sair: novoToken() })),
@@ -96,9 +100,29 @@ export function servidorLocal() {
   }
 
   // ---------- e-mails ----------
-  function enviar(tipo, para, { assunto, html, texto }) {
-    dados.emails.unshift({ id: novoToken().slice(0, 12), tipo, para, assunto, html, texto, em: new Date().toISOString() })
+  function enviar(tipo, para, { assunto, html, texto, descadastrar }) {
+    const email = { id: novoToken().slice(0, 12), tipo, para, assunto, html, texto, em: new Date().toISOString(), envio: { estado: 'teste' } }
+    dados.emails.unshift(email)
     dados.emails = dados.emails.slice(0, 200)
+    if (!gmail) return
+    if (!permitidos.has(emailDe(para))) { email.envio = { estado: 'teste', mensagem: 'O endereço não está em EMAIL_PERMITIDOS.' }; return }
+    email.envio = { estado: 'enviando' }
+    filaReal = filaReal.then(() => enviarReal(email, descadastrar))
+  }
+  // Um por vez e com pausa. Senha recusada ou limite do Gmail param o envio até o .env.local mudar ou o servidor reiniciar.
+  async function enviarReal(email, descadastrar) {
+    const publico = (t = '') => t.replace(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/g, SITE_PUBLICO)
+    try {
+      if (parado) throw Object.assign(new Error(`Envio parado: ${parado}`), { parado: true })
+      await gmail.enviar({ para: email.para, assunto: email.assunto, html: publico(email.html), texto: publico(email.texto), descadastrar: descadastrar && publico(descadastrar) })
+      email.envio = { estado: 'enviado', em: new Date().toISOString() }
+    } catch (e) {
+      const r = e.parado ? { mensagem: e.message } : explicarErro(e)
+      if (r.pausar) parado = r.mensagem
+      email.envio = { estado: 'erro', mensagem: r.mensagem }
+    }
+    salvar()
+    await new Promise((ok) => setTimeout(ok, email.tipo === 'promocoes' ? 2000 : 300))
   }
   function enviarVerificacao(conta, site, voltar) {
     const link = `${site}/entrar/?confirmar=${criarToken('confirmar', conta, 24)}${voltar ? `&voltar=${encodeURIComponent(voltar)}` : ''}`
@@ -110,7 +134,7 @@ export function servidorLocal() {
     enviar('promocoes', conta.email, promocoes({
       site,
       nome: conta.name,
-      itens: itens.map((i) => ({ ...i, imagem: site + i.imagem, link: `${site}/#/produto/${i.id}` })),
+      itens: itens.map((i) => ({ ...i, link: `${site}/#/produto/${i.id}` })),
       lojaLink: `${site}/#catalogo`,
       descadastrarLink: `${site}/entrar/?descadastrar=${conta.sair}`,
     }))
@@ -119,14 +143,22 @@ export function servidorLocal() {
 
   // ---------- pedidos do site (compra simulada) ----------
   const totalPedido = (p) => Math.max(0, p.items.reduce((s, i) => s + i.qty * i.unit_price_cents, 0) + p.shipping_cents - p.discount_cents)
-  function enviarPedido(p, site) {
+  function enviarPedido(p, site, modelo = '') {
     if (!emailOk(p.customer.email || '')) return false
-    enviar('comprovante', p.customer.email, comprovante({ site, nome: p.customer.name, pedido: {
+    const tipo = modelo === 'vinculada' ? modelo : p.payment === 'paid' ? 'comprovante' : 'recebido'
+    const montar = { vinculada: compraVinculada, comprovante, recebido: pedidoRecebido }[tipo]
+    enviar(tipo, p.customer.email, montar({ site, nome: p.customer.name, pedido: {
       codigo: p.code, data: p.created_at, pago: p.payment === 'paid', simulado: Boolean(p.simulado), metodo: { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto' }[p.method],
       frete: p.shipping_cents / 100, desconto: p.discount_cents / 100, cupom: p.coupon_code,
       itens: p.items.map((i) => ({ nome: i.product_name, qtd: i.qty, preco: i.unit_price_cents / 100, detalhe: i.custom_text })),
     } }))
     return true
+  }
+  function enviarEtapa(p, site) {
+    if (!emailOk(p.customer.email || '')) return
+    enviar('etapa', p.customer.email, etapaPedido({ site, nome: p.customer.name, pedido: {
+      codigo: p.code, etapa: p.status, rastreio: p.tracking_code, entrega: p.delivery_type, simulado: Boolean(p.simulado), itens: p.items.map((i) => ({ nome: i.product_name, qtd: i.qty })),
+    } }))
   }
 
   function salvarFoto(id, imagem) {
@@ -139,7 +171,7 @@ export function servidorLocal() {
     return `/fotos-produtos/${nome}`
   }
   const painel = rotasDoPainel({
-    dados: () => dados, erro, texto, digits, emailDe, emailOk, porEmail, contaDaSessao, soEquipe, novoToken, hashSenha, criarToken, enviar, enviarVerificacao, enviarPedido, totalPedido, redefinirSenha, salvarFoto,
+    dados: () => dados, erro, texto, digits, emailDe, emailOk, porEmail, contaDaSessao, soEquipe, novoToken, hashSenha, criarToken, enviar, enviarVerificacao, enviarPedido, enviarEtapa, totalPedido, redefinirSenha, salvarFoto,
   })
   const { registrar, exige } = painel
 
@@ -265,15 +297,16 @@ export function servidorLocal() {
     pedido({ sessao, pedido }, site) {
       const conta = contaDaSessao(sessao)
       if (conta.role !== 'cliente') throw erro('Entre com uma conta de cliente.', 403)
-      enviar('comprovante', conta.email, comprovante({ site, nome: conta.name, pedido: { ...pedido, pago: false } }))
+      enviar('recebido', conta.email, pedidoRecebido({ site, nome: conta.name, pedido }))
       return { email: conta.email }
     },
     // Painel: comprovante de um pedido pago.
-    comprovante({ sessao, para, nome, pedido }, site) {
+    comprovante({ sessao, code }, site) {
       exige(sessao, 'vendas')
-      if (!emailOk(emailDe(para))) throw erro('Este cliente não tem um e-mail válido.')
-      enviar('comprovante', emailDe(para), comprovante({ site, nome, pedido: { ...pedido, pago: true } }))
-      return { email: emailDe(para) }
+      const pedido = dados.pedidos.find((p) => p.code === code)
+      if (pedido?.payment !== 'paid') throw erro('O comprovante é só de pedidos pagos.')
+      if (!enviarPedido(pedido, site)) throw erro('Este cliente não tem um e-mail válido.')
+      return { email: pedido.customer.email }
     },
     'produtos-listar': ({ sessao }) => { soEquipe(sessao); return { produtos: dados.produtos || null } },
     'produtos-salvar'({ sessao, produtos }) {
@@ -307,7 +340,7 @@ export function servidorLocal() {
       soEquipe(sessao)
       return { total: dados.contas.filter((c) => c.role === 'cliente' && c.marketing_opt_in && c.confirmado && c.status === 'active').length }
     },
-    emails: () => ({ emails: dados.emails }),
+    emails: () => ({ emails: dados.emails, real: Boolean(gmail) }),
     'emails-limpar': () => { dados.emails = []; return {} },
   }
 
@@ -326,11 +359,18 @@ export function servidorLocal() {
       pasta = resolve(root, '.local-teste')
       arquivo = resolve(pasta, 'dados.json')
       const url = config.env.VITE_SUPABASE_URL
+      const env = loadEnv(config.mode, config.envDir || root, '')
+      gmail = null
+      if (config.command === 'serve' && env.EMAIL_REAL === '1') {
+        permitidos = new Set(String(env.EMAIL_PERMITIDOS || '').split(',').map(emailDe).filter(emailOk))
+        try { gmail = criarEnvio({ usuario: env.GMAIL_USUARIO, senha: env.GMAIL_SENHA_APP }) } catch (e) { console.error('  E-mail real desligado:', e.message) }
+      }
       ligado = config.command === 'serve' && !(url && config.env.VITE_SUPABASE_ANON_KEY && !url.includes('SEU-PROJETO'))
     },
     configureServer(server) {
       if (!ligado) return
       abrir()
+      for (const e of dados.emails) if (e.envio?.estado === 'enviando') e.envio = { estado: 'erro', mensagem: 'O servidor reiniciou antes do envio.' }
       server.middlewares.use(async (req, res, next) => {
         const path = req.url.split('?')[0]
         if (path === '/emails') { res.writeHead(302, { Location: '/emails/' }); return res.end() }
@@ -372,7 +412,7 @@ export function servidorLocal() {
           res.end(JSON.stringify({ erro: e.status ? e.message : 'Erro no servidor local de testes.' }))
         }
       })
-      server.httpServer?.once('listening', () => console.log('  Caixa de e-mails de teste: /emails/'))
+      server.httpServer?.once('listening', () => console.log('  Caixa de e-mails de teste: /emails/' + (gmail ? ` (envio real ligado para ${permitidos.size} endereço(s))` : '')))
     },
   }
 }

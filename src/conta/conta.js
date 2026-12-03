@@ -612,16 +612,19 @@ function notFound(message) {
 // =====================================================================
 // Rotas
 // =====================================================================
-async function route() {
+/** Desenha a seção do endereço atual. `silencioso`: redesenho por novidade (sem animação e sem voltar ao topo). */
+async function route(_evento, { silencioso = false } = {}) {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?')
   const [section = '', id] = path.split('/')
   const params = new URLSearchParams(query)
   setMenu(false)
   await lerSecao(section, id)
   await renderSidebar(section)
-  view.style.animation = 'none'
-  void view.offsetWidth
-  view.style.animation = ''
+  if (!silencioso) {
+    view.style.animation = 'none'
+    void view.offsetWidth
+    view.style.animation = ''
+  }
   let meta
   try {
     meta = section === '' ? await pageHome()
@@ -638,7 +641,7 @@ async function route() {
     meta = { title: 'Erro' }
   }
   renderBar(meta, await notificacoes())
-  window.scrollTo({ top: 0 })
+  if (!silencioso) window.scrollTo({ top: 0 })
 }
 
 async function start() {
@@ -653,15 +656,32 @@ async function start() {
     return
   }
   window.addEventListener('hashchange', route)
-  // Voltou para esta aba: busca novidades (etapa do pedido, resposta da equipe) sem recarregar a página.
+  // Novidades (etapa do pedido, pagamento, rastreio, resposta da equipe) sem recarregar a página:
+  // a cada 15 s com a aba aberta e ao voltar para a aba. A loja atualiza os pedidos pelo app a cada 15 s.
   let ultima = Date.now()
-  document.addEventListener('visibilitychange', async () => {
+  const novidades = async () => {
     if (document.hidden || Date.now() - ultima < 5000) return
     ultima = Date.now()
-    forget('orders', 'tickets', 'coupons')
-    await renderSidebar(currentSection())
-    atualizarSino?.(await notificacoes())
-  })
+    try { await buscarNovidades() } catch { /* sem internet agora: tenta na próxima */ }
+  }
+  setInterval(novidades, 15000)
+  document.addEventListener('visibilitychange', novidades)
   route()
+}
+
+const assinaturaPedidos = (orders) => JSON.stringify((orders || []).map((o) =>
+  [o.code, o.status, o.payment, o.tracking_code, o.due_date, (o.events || []).length]))
+async function buscarNovidades() {
+  const antes = assinaturaPedidos(cache.orders)
+  forget('orders', 'tickets', 'coupons')
+  const orders = await load('orders')
+  atualizarSino?.(await notificacoes())
+  if (assinaturaPedidos(orders) === antes) return
+  const secao = currentSection()
+  await renderSidebar(secao)
+  // redesenha a visão geral e os pedidos, mas não enquanto a pessoa digita ou tem um menu aberto
+  const foco = document.activeElement
+  const ocupado = (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) || sidebar.classList.contains('open')
+  if ((secao === '' || secao === 'pedidos') && !ocupado) await route(null, { silencioso: true })
 }
 start()

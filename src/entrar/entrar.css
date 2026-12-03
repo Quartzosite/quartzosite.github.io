@@ -229,3 +229,7 @@ form .btn.primary { margin-top: 8px; }
   .top .back { font-size: 0; gap: 0; padding: 9px; }
   .top .back svg { width: 18px; height: 18px; }
 }
+
+/* ---------- Janela do login com Google (?janela=) ---------- */
+.janela .top .back { display: none; }
+.janela .card { text-align: center; }

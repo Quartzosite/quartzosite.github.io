@@ -70,6 +70,56 @@ export async function signInWithGoogle(redirectTo = window.location.href) {
   if (error) throw friendly(error)
 }
 
+/** Mensagem que a janela do Google manda para a página que a abriu. */
+export const GOOGLE_JANELA_MSG = 'quartzo-google'
+
+/**
+ * Login com Google numa janela pop-up: a página do site continua aberta.
+ * Chame direto no clique (sem await antes), senão o navegador bloqueia a janela.
+ * A janela volta para `retorno` (a própria /entrar/ com ?janela=google), avisa esta página e fecha.
+ * O login em si chega por onAuthChange (o Supabase avisa as outras abas do site).
+ * Se o navegador bloquear a janela, segue pelo caminho antigo: a página inteira vai para o Google.
+ * Resolve com { ok } quando a janela avisa, { erro } se o Google recusou, { fechou } se a janela fechou
+ * sem avisar, ou { trocouPagina } no caminho antigo.
+ */
+export async function signInWithGooglePopup({ retorno, abrindo, semJanela }) {
+  const largura = 480
+  const altura = 640
+  const esquerda = Math.max(0, window.screenX + (window.outerWidth - largura) / 2)
+  const topo = Math.max(0, window.screenY + (window.outerHeight - altura) / 2)
+  const janela = window.open(abrindo, 'quartzo-google',
+    `popup,width=${largura},height=${altura},left=${Math.round(esquerda)},top=${Math.round(topo)}`)
+  if (!janela) {
+    await signInWithGoogle(semJanela)
+    return { trocouPagina: true }
+  }
+
+  const { data, error } = await requireClient().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: retorno, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+  })
+  if (error || !data?.url) {
+    janela.close()
+    throw friendly(error) || new Error('O Google não respondeu. Tente de novo.')
+  }
+  janela.location.href = data.url
+  janela.focus()
+
+  return new Promise((resolve) => {
+    const terminar = (resultado) => {
+      clearInterval(vigia)
+      window.removeEventListener('message', ouvir)
+      resolve(resultado)
+    }
+    const ouvir = (e) => {
+      if (e.origin !== window.location.origin || e.source !== janela || e.data?.tipo !== GOOGLE_JANELA_MSG) return
+      terminar(e.data.erro ? { erro: String(e.data.erro) } : { ok: true })
+    }
+    window.addEventListener('message', ouvir)
+    const vigia = setInterval(() => { if (janela.closed) terminar({ fechou: true }) }, 500)
+  })
+}
+
 export async function signInWithEmail(email, password) {
   const { error } = await requireClient().auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
   if (error) throw friendly(error)

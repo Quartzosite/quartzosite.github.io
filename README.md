@@ -17,7 +17,7 @@ Instagram: [@quartzostudio_3d](https://www.instagram.com/quartzostudio_3d/)
 |---|---|
 | `index.html` + `src/loja/` + `public/js/loja.js` | Loja (catálogo = anúncios do Mercado Livre; login com Google em `src/loja/conta.js`) |
 | `admin/index.html` + `src/painel/` + `public/js/painel*.js` | Painel da equipe: compras, orçamentos, suporte, produtos, filtros, cupons, usuários, equipe e configurações. Os dados vêm do Supabase ou, no `npm run dev` sem `.env`, do servidor local |
-| `entrar/index.html` + `src/entrar/` | Login e cadastro de clientes: Google, e-mail + senha ou CPF + senha; esqueci a senha. Prévia local: `/entrar/?previa=entrar` (senha de teste `quartzo123`) |
+| `entrar/index.html` + `src/entrar/` | Login e cadastro de clientes: Google (numa janela pop-up; se o navegador bloquear, a página vai para o Google), e-mail + senha ou CPF + senha; esqueci a senha. Prévia local: `/entrar/?previa=entrar` (senha de teste `quartzo123`) |
 | `supabase/functions/login-cpf/` | Edge Function do login por CPF |
 | `src/loja/minha-area.js` | Resumo da conta (pedido em andamento, benefícios, atalhos) no topo da loja, para o cliente logado |
 | `conta/index.html` + `src/conta/` | Painel do cliente com menu lateral: visão geral, pedidos, favoritos, carteira, cupons, suporte (caixa de entrada), dados e endereços |

@@ -11,8 +11,8 @@
 //   bloqueado           conta bloqueada pela equipe
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js'
 import {
-  formatCpf, getMyProfile, isProfileComplete, isStaff, isValidCpf, onAuthChange, onlyDigits,
-  resendConfirmation, sendPasswordReset, signInWithCpf, signInWithEmail, signInWithGoogle, signOut, signUpWithEmail,
+  GOOGLE_JANELA_MSG, formatCpf, getMyProfile, getSession, isProfileComplete, isStaff, isValidCpf, onAuthChange, onlyDigits,
+  resendConfirmation, sendPasswordReset, signInWithCpf, signInWithEmail, signInWithGooglePopup, signOut, signUpWithEmail,
   updateMyProfile, updatePassword,
 } from '../lib/auth.js'
 import { TEST_MODE, local, setTestSession, testSession, testSignIn, testSignOut } from '../lib/teste.js'
@@ -194,7 +194,12 @@ async function busy(button, label, task) {
 // Ações (trocadas por versões de mentira no modo de prévia)
 // =====================================================================
 let actions = {
-  google: () => signInWithGoogle(here),
+  // Abre o Google numa janela; se o navegador bloquear, a página inteira vai para o Google (`here`).
+  google: () => signInWithGooglePopup({
+    retorno: `${location.origin}/entrar/?janela=google&voltar=${encodeURIComponent(voltar)}`,
+    abrindo: `${location.origin}/entrar/?janela=abrindo`,
+    semJanela: here,
+  }),
   email: (email, pw) => signInWithEmail(email, pw),
   cpf: (cpf, pw) => signInWithCpf(cpf, pw),
   signUp: (data) => signUpWithEmail(data, here),
@@ -257,11 +262,23 @@ function wireGoogle(root) {
   root.querySelector('#google').addEventListener('click', async (e) => {
     if (blockedWithoutSupabase()) return
     try {
-      await busy(e.currentTarget, 'Abrindo o Google…', () => actions.google())
+      const resultado = await busy(e.currentTarget, 'Entrando com o Google…', () => actions.google())
+      if (resultado?.erro) toast(`O Google não concluiu o login: ${resultado.erro}`)
+      else if (resultado?.ok || resultado?.fechou) conferirLoginGoogle()
     } catch (err) {
       toast(`Não foi possível entrar com Google: ${err.message}`)
     }
   })
+}
+
+// A janela do Google fechou. O login costuma chegar sozinho por onAuthChange;
+// se ainda não chegou, confere a sessão salva (a janela grava no mesmo navegador).
+function conferirLoginGoogle() {
+  setTimeout(async () => {
+    if (comSessao) return
+    const session = await getSession().catch(() => null)
+    if (session && !comSessao) route(session, 'SIGNED_IN')
+  }, 400)
 }
 
 // ---------- Entrar ----------
@@ -585,8 +602,10 @@ function finish(profile) {
 // Fluxo real (Supabase)
 // =====================================================================
 let recovering = false
+let comSessao = false
 
 async function route(sessionOrTrue, event) {
+  comSessao = Boolean(sessionOrTrue)
   if (event === 'PASSWORD_RECOVERY') {
     recovering = true
     return renderNewPassword()
@@ -620,6 +639,42 @@ async function descadastrar(codigo) {
   const { data, error } = await supabase.rpc('descadastrar', { codigo })
   if (data) saiuDaLista('Não vamos mais enviar promoções para o seu e-mail.')
   else renderMessage({ icon: icon.info, title: 'Não deu para abrir o link', text: error && error.code !== '22P02' ? 'Tente de novo em alguns minutos.' : 'Este link é inválido.', inbox: false })
+}
+
+// =====================================================================
+// Janela do login com Google (?janela=abrindo, depois ?janela=google na volta)
+// =====================================================================
+async function modoJanela(estado) {
+  document.documentElement.classList.add('janela')
+  if (estado !== 'google') {
+    card.innerHTML = '<p class="loading">Abrindo o Google…</p>'
+    return
+  }
+  card.innerHTML = '<p class="loading">Entrando…</p>'
+  // O Google ou o Supabase podem voltar com erro (ex.: a pessoa clicou em "Cancelar").
+  const volta = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`)
+  let erro = volta.get('error_description') || volta.get('error') || ''
+  if (!erro) {
+    const session = await getSession().catch((e) => { erro = e.message; return null })
+    if (!session && !erro) erro = 'O login não foi concluído.'
+  }
+  const quemAbriu = window.opener && !window.opener.closed ? window.opener : null
+  try { quemAbriu?.postMessage({ tipo: GOOGLE_JANELA_MSG, erro }, location.origin) } catch { /* a página do site mudou de endereço */ }
+
+  if (erro) {
+    renderMessage({
+      icon: icon.info, title: 'Não deu para entrar', text: esc(erro), inbox: false,
+      ...(quemAbriu ? { label: 'Fechar janela', onOk: () => window.close() } : { label: 'Voltar para o login', onOk: () => location.replace(here) }),
+    })
+    return
+  }
+  if (!quemAbriu) {
+    // Sem a página do site por perto (a janela virou aba): segue o login aqui mesmo.
+    location.replace(here)
+    return
+  }
+  renderMessage({ icon: icon.check, title: 'Pronto!', text: 'Você entrou. Esta janela vai fechar sozinha.', label: 'Fechar janela', inbox: false, onOk: () => window.close() })
+  setTimeout(() => window.close(), 700)
 }
 
 // =====================================================================
@@ -706,5 +761,6 @@ function startPreview(state) {
 if (import.meta.env.DEV && params.has('previa')) startPreview(params.get('previa'))
 else if (TEST_MODE) startLocal()
 else if (!isSupabaseConfigured) renderTabs()
+else if (params.has('janela')) modoJanela(params.get('janela'))
 else if (params.has('descadastrar')) descadastrar(params.get('descadastrar'))
 else onAuthChange(route)

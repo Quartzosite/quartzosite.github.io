@@ -42,3 +42,19 @@ POST https://SEU-PROJETO.supabase.co/rest/v1/rpc/app_gravar
 Só muda o que for enviado. `external_id` é o número da venda ou do produto no app.
 `status`: new, waiting_art, approved, production, ready, delivered, cancelled.
 `payment`: pending, partial, paid, refunded. O cliente vê a mudança na conta dele.
+
+## Como o app usa (Quartzo 2.3)
+
+- **Onde liga:** Configurações › Site da loja, no computador principal (onde ficam os dados). Cole a chave `qz_…`
+  e clique em "Testar e salvar". A chave fica só nesse computador, criptografada pelo Windows (DPAPI).
+- **A cada minuto** (com o Quartzo ou o compartilhamento da bandeja aberto) o app chama `app_ler` com o `desde`
+  da última vez. Pedidos novos vão para **Vendas › Pedidos do site**; pedido que já nasce cancelado é ignorado.
+- **Importar:** abre "Nova venda" já preenchida (canal "Site", nº do pedido QZ-…, cliente achado pelo e-mail ou
+  WhatsApp, itens, cor/texto/fonte nas observações, previsão de entrega). A pessoa confere e salva. O app aprende
+  qual produto do site é qual produto dele para as próximas vezes.
+- **Volta para o site** (`app_gravar`), sempre que a venda muda: `external_id`, `status`, `payment`, e também
+  `tracking_code` e `due_date` quando preenchidos. Status: Aguardando produção → approved, Em produção →
+  production, Pronto/Enviado → ready, Entregue → delivered, Cancelado → cancelled. Pagamento: pago → paid,
+  pago em parte → partial, nada → pending.
+- **Mudança feita no site depois da importação** só aparece no histórico do app, exceto "pago" (ex.: pagamento
+  online), que também marca a venda como paga lá.
